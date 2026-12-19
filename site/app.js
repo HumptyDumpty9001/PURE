@@ -19,16 +19,19 @@ const eur4 = (v) => (v == null ? "–" : v.toLocaleString("de-AT", { minimumFrac
 
 // ------------------------------------------------------------------ settings
 const defaults = {
-  v: 2, favTerms: DEFAULT_FAVS, favIds: [], minDiscount: 35, alarmAll: false, alarmDrop: true, withShip: true,
+  favTerms: DEFAULT_FAVS, favIds: [], minDiscount: 35, alarmAll: false, alarmDrop: true, withShip: true,
   sort: "discount", shop: "", scope: "fav", q: "", notified: [], open: [],
 };
 function load() {
-  let s;
-  try { s = { ...defaults, ...JSON.parse(localStorage.getItem(STORE_KEY) || "{}") }; } catch (e) { s = { ...defaults }; }
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (e) { /* none */ }
+  const s = { ...defaults, ...saved };
   if (OLD_DEFAULT_FAVS.some((old) => JSON.stringify(old) === JSON.stringify(s.favTerms))) s.favTerms = DEFAULT_FAVS.slice();
-  if (!(s.v >= 2)) {  // since 1.1: prices always incl. shipping, so the old default limit of 40 % became 35 %
+  // since 1.1 prices are always incl. shipping, so the old default limit of 40 % became 35 %;
+  // "migrated" marks settings that went through this (v alone came from the defaults in 1.1.0)
+  if (!saved.migrated) {
     if (s.minDiscount === 40) s.minDiscount = 35;
-    s.v = 2;
+    s.migrated = 2;
   }
   s.withShip = true;  // always incl. shipping
   return s;
