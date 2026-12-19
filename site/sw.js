@@ -1,5 +1,5 @@
 /* PureAlarm service worker: the app works offline with the last loaded prices. */
-const VERSION = "purealarm-1.0.0";
+const VERSION = "purealarm-1.1.1";
 const SHELL = ["./", "index.html", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -23,14 +23,11 @@ self.addEventListener("fetch", (event) => {
     }).catch(() => caches.match(url.pathname)));
     return;
   }
-  // app files: cache first, refreshed in the background
-  event.respondWith(caches.match(event.request).then((hit) => {
-    const net = fetch(event.request.url, { cache: "no-cache" }).then((resp) => {
-      if (resp.ok) { const copy = resp.clone(); caches.open(VERSION).then((c) => c.put(event.request, copy)); }
-      return resp;
-    }).catch(() => hit);
-    return hit || net;
-  }));
+  // app files: from the network, so updates arrive at once; the cached copy only when offline
+  event.respondWith(fetch(event.request.url, { cache: "no-cache" }).then((resp) => {
+    if (resp.ok) { const copy = resp.clone(); caches.open(VERSION).then((c) => c.put(event.request, copy)); }
+    return resp;
+  }).catch(() => caches.match(event.request)));
 });
 
 self.addEventListener("notificationclick", (event) => {
