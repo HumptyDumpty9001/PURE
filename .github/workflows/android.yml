@@ -26,12 +26,13 @@ jobs:
 
       - name: APK bauen
         env:
-          VERSION_CODE: ${{ github.run_number }}
           # optional: your own key as repository secrets (otherwise android/purealarm.keystore)
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD_SECRET: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then export VERSION="${GITHUB_REF#refs/tags/android-v}"; else export VERSION="1.0.$GITHUB_RUN_NUMBER"; fi
+          # version codes above the hand-built APKs (up to 4), so updates install over them
+          export VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))
+          if [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then export VERSION="${GITHUB_REF#refs/tags/android-v}"; else export VERSION="1.1.$GITHUB_RUN_NUMBER"; fi
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             export KEYSTORE="$RUNNER_TEMP/release.keystore" KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD_SECRET"
