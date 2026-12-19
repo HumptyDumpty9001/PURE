@@ -5,12 +5,13 @@ name: Web-App (PWA)
 on:
   workflow_dispatch:
   schedule:
-    - cron: "23 5,15 * * *"   # 06:23 and 16:23 Vienna (winter time)
+    - cron: "17 */3 * * *"   # every 3 hours; each run reads part of the products (see build_data.py)
   push:
     branches: [main]
     paths:
       - "site/**"
       - "scraper/**"
+      - "priority.txt"
       - ".github/workflows/pwa.yml"
 
 permissions:
@@ -42,6 +43,7 @@ jobs:
         env:
           PREVIOUS_DATA: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data
           MAX_MINUTES: "35"
+          MAX_REQUESTS: "180"
         run: python scraper/build_data.py _site/data .cache
 
       - name: Web-App zusammenstellen

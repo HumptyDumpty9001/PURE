@@ -62,8 +62,8 @@ final class Alarms {
     static final class Settings {
         List<String> favTerms = new ArrayList<>();
         Set<String> favIds = new HashSet<>();
-        double minDiscount = 40;
-        boolean alarmAll = false, alarmDrop = true, withShip = false;
+        double minDiscount = 35;
+        boolean alarmAll = false, alarmDrop = true;
         String shop = "";
 
         static Settings load(Context c) {
@@ -82,7 +82,6 @@ final class Alarms {
                 s.minDiscount = o.optDouble("minDiscount", 40);
                 s.alarmAll = o.optBoolean("alarmAll", false);
                 s.alarmDrop = o.optBoolean("alarmDrop", true);
-                s.withShip = o.optBoolean("withShip", false);
                 s.shop = o.optString("shop", "");
             } catch (JSONException ignored) { }
             return s;
@@ -124,20 +123,19 @@ final class Alarms {
             JSONArray o = offers.optJSONArray(i);
             if (o == null) continue;
             if (!s.shop.isEmpty() && !s.shop.equals(o.optString(0))) continue;
-            double cost = o.optDouble(1) + (s.withShip && !o.isNull(2) ? o.optDouble(2, 0) : 0);
+            double cost = Scraper.total(o);
             if (cost < bestCost) { bestCost = cost; best = o; }
         }
         if (best == null) return null;
-        double price = best.optDouble(1);
         double uvp = p.optDouble("uvp", 0);
         boolean fav = isFav(p, s);
         List<String> why = new ArrayList<>();
-        if (uvp > 0) {
-            long discount = uvp > price ? Math.round((uvp - price) / uvp * 100) : 0;
+        if (uvp > 0) {  // all prices incl. shipping
+            long discount = uvp > bestCost ? Math.round((uvp - bestCost) / uvp * 100) : 0;
             if (discount >= s.minDiscount && (fav || s.alarmAll)) why.add("−" + discount + " % unter UVP");
         }
-        if (fav && s.alarmDrop && s.shop.isEmpty() && !p.isNull("best")) {
-            double b = p.optDouble("best");
+        if (fav && s.alarmDrop && s.shop.isEmpty() && !p.isNull("best_total") && !p.optBoolean("stale")) {
+            double b = p.optDouble("best_total");
             if (!p.isNull("prev_day") && b <= p.optDouble("prev_day") * 0.98) {
                 why.add(eur(p.optDouble("prev_day") - b) + " billiger als gestern");
             } else if (!p.isNull("low60") && b <= p.optDouble("low60") * 0.99) {
@@ -146,7 +144,7 @@ final class Alarms {
         }
         if (why.isEmpty()) return null;
         Hit h = new Hit();
-        h.key = p.optString("id") + ":" + num(price);
+        h.key = p.optString("id") + ":" + num(bestCost);
         h.name = p.optString("name");
         h.size = p.optString("size");
         h.shop = shops != null ? shops.optString(best.optString(0), "") : "";

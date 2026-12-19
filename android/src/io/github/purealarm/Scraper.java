@@ -523,7 +523,7 @@ public final class Scraper {
         JSONObject ns = state.getJSONObject("shops");
         for (java.util.Iterator<String> it = ns.keys(); it.hasNext(); ) { String k = it.next(); shops.put(k, ns.get(k)); }
         JSONObject history = readJson(historyFile());
-        if (history == null) history = new JSONObject();
+        if (history == null || !HISTORY_BASIS.equals(history.optString("_basis"))) history = new JSONObject();
 
         JSONObject scanned = state.getJSONObject("products");
         boolean full = state.optBoolean("full");
@@ -554,12 +554,14 @@ public final class Scraper {
         });
         JSONObject keepHistory = new JSONObject();
         for (String id : ids) if (history.has(id)) keepHistory.put(id, history.get(id));
+        keepHistory.put("_basis", HISTORY_BASIS);
 
         JSONObject data = new JSONObject();
         data.put("version", Config.VERSION);
         data.put("source", BASE);
         data.put("updated", isoNow());
         data.put("country", "AT");
+        data.put("shipping_included", true);
         data.put("shops", shops);
         data.put("products", new JSONArray(out));
         data.put("errors", state.getJSONArray("errors"));
@@ -584,27 +586,35 @@ public final class Scraper {
         return p;
     }
 
-    /** Best price, discount and the history figures for the alarms (like summarize in build_data.py). */
+    static final String HISTORY_BASIS = "total-1";  // history holds prices incl. shipping
+
+    /** Price of one pack incl. shipping; shipping is free from the shop's "frei ab" value (like total() in build_data.py). */
+    static double total(JSONArray o) {
+        double price = o.optDouble(1);
+        double ship = o.isNull(2) ? 0 : o.optDouble(2, 0);
+        if (!o.isNull(3) && price >= o.optDouble(3)) ship = 0;
+        return Math.round((price + ship) * 100) / 100.0;
+    }
+
+    /** Best price incl. shipping, discount and the history figures for the alarms (like summarize in build_data.py). */
     static void summarize(JSONObject p, JSONObject history, String today) throws JSONException {
         JSONArray offers = p.getJSONArray("offers");
         if (offers.length() == 0) {
-            p.put("best", JSONObject.NULL).put("best_shop", JSONObject.NULL).put("best_total", JSONObject.NULL).put("discount", JSONObject.NULL);
+            p.put("best", JSONObject.NULL).put("best_shop", JSONObject.NULL).put("best_total", JSONObject.NULL)
+                .put("best_total_shop", JSONObject.NULL).put("discount", JSONObject.NULL);
             return;
         }
-        JSONArray best = null;
-        Double bestTotal = null;
+        JSONArray cheapest = null, best = null;
         for (int i = 0; i < offers.length(); i++) {
             JSONArray o = offers.getJSONArray(i);
-            if (best == null || o.getDouble(1) < best.getDouble(1)) best = o;
-            if (!o.isNull(2)) {
-                double t = o.getDouble(1) + o.getDouble(2);
-                if (bestTotal == null || t < bestTotal) bestTotal = t;
-            }
+            if (cheapest == null || o.getDouble(1) < cheapest.getDouble(1)) cheapest = o;
+            if (best == null || total(o) < total(best)) best = o;
         }
-        double price = best.getDouble(1);
-        p.put("best", price);
-        p.put("best_shop", best.getString(0));
-        p.put("best_total", bestTotal == null ? JSONObject.NULL : Math.round(bestTotal * 100) / 100.0);
+        double price = total(best);
+        p.put("best", cheapest.getDouble(1));
+        p.put("best_shop", cheapest.getString(0));
+        p.put("best_total", price);
+        p.put("best_total_shop", best.getString(0));
         if (p.isNull("uvp")) p.put("discount", JSONObject.NULL);
         else {
             double uvp = p.getDouble("uvp");

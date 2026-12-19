@@ -118,14 +118,16 @@ def test_build(tmp_path, monkeypatch):
     assert names == [("Hyaluronsäure", "30 Stk."), ("Hyaluronsäure", "60 Stk.")]
     p60 = data["products"][1]
     assert p60["best"] == 40.44 and p60["best_shop"] == "51935"
+    assert p60["best_total"] == 40.44 and p60["best_total_shop"] == "51935"  # free shipping
     assert p60["discount"] == round((64.30 - 40.44) / 64.30 * 100)
-    assert p60["best_total"] == 40.44
     assert p60["per_unit"] == round(40.44 / 60, 4)
     assert data["shops"]["222"] == "Paul Pille – Deine Online-Apotheke"
     assert p60["offers"][0] == ["51935", 40.44, 0.0, None, None]
     saved = json.loads((out / "products.json").read_text())
     assert saved["stats"]["products"] == 2
+    assert p60["checked"] > 0 and not p60.get("stale")
     hist = json.loads((out / "history.json").read_text())
+    assert hist["_basis"] == build_data.HISTORY_BASIS
     assert hist["3559937"][-1][1] == 40.44
     assert "2020-01-01" not in [d for d, _ in hist["3559937"]]  # older than 120 days
 
@@ -133,3 +135,29 @@ def test_build(tmp_path, monkeypatch):
     FakeClient.requests = 0
     build_data.build(str(out), str(cache))
     assert FakeClient.requests == 2
+
+
+def test_total_with_shipping():
+    assert build_data.total(["1", 20.0, 4.99, None, None]) == 24.99
+    assert build_data.total(["1", 60.0, 4.99, 59.99, None]) == 60.0   # "frei ab 59,99 €"
+    assert build_data.total(["1", 20.0, 0.0, None, None]) == 20.0
+    assert build_data.total(["1", 20.0, None, None, None]) == 20.0
+
+
+def test_matches_priority():
+    assert build_data.matches("Magnesium Magnesiumcitrat", ["Magnesium Citrat"])
+    assert not build_data.matches("Magnesium (Magnesiumglycinat)", ["Magnesium Citrat"])
+    assert build_data.matches("B-Complex plus", ["B-Complex plus"])
+
+
+def test_request_limit_keeps_old_prices(tmp_path, monkeypatch):
+    monkeypatch.setattr(build_data, "Client", FakeClient)
+    monkeypatch.delenv("PREVIOUS_DATA", raising=False)
+    out, cache = tmp_path / "out", tmp_path / "cache"
+    cache.mkdir()
+    build_data.build(str(out), str(cache))
+    # next run may read one page only: one product fresh, the other keeps its last prices
+    monkeypatch.setenv("MAX_REQUESTS", "1")
+    FakeClient.requests = 0
+    data = build_data.build(str(out), str(cache))
+    assert data["stats"]["fresh"] == 1 and len(data["products"]) == 2

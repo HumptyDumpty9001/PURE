@@ -10,17 +10,18 @@ Web-App (PWA) fürs Handy, die die Preise von **Pure Encapsulations** in allen O
 |---|---|
 | **Quelle** | [medizinfuchs.at](https://www.medizinfuchs.at), Österreichs Preisvergleich für Apotheken, gefiltert auf „Versand nach Österreich“ (rund 20–25 Shops, z. B. Shop-Apotheke.at, apotheke.at, Pharmeo AT, Paul Pille, bio-apo.at, Servus!Apotheke …) |
 | **Produkte** | das ganze Sortiment, das medizinfuchs.at unter Pure Encapsulations führt (über 300 Packungen), jede Packungsgröße einzeln |
-| **Aktualisierung** | GitHub Actions liest zweimal täglich (06:23 und 16:23) alle Preise neu |
+| **Aktualisierung** | GitHub Actions liest alle 3 Stunden: jedes Mal deine Produkte, dazu die am längsten nicht geprüften, bis ca. 180 Seiten (mehr lässt medizinfuchs.at pro Durchgang nicht zu). Innerhalb eines Tages ist alles frisch. |
 | **Kosten** | keine: GitHub Actions und GitHub Pages sind für öffentliche Repos gratis |
 
+- **Alle Preise inklusive Versand** für eine Packung („frei ab X €“ eingerechnet)
 - **Bestpreis** jeder Packung mit Shop, Versandkosten, Lieferzeit und Preis pro Kapsel; aufgeklappt alle Shops mit Link und der Preisverlauf der letzten 60 Tage
 - **Rabatt** gegenüber dem UVP (unverbindlicher Verkaufspreis des Herstellers)
 - **Meine Produkte**: Suchbegriffe (voreingestellt: *Curcumin, Magnesium Citrat, Calcium Citrat, L-Lysin, B-Complex plus*; ein Suchbegriff passt, wenn alle seine Wörter im Produktnamen vorkommen) oder ☆ bei einer bestimmten Packung. In den Einstellungen ergänzen oder entfernen.
 - **Alarm „Im Angebot“**, wenn
-  - ein Produkt mindestens **X % unter dem UVP** liegt (einstellbar in 5-%-Schritten, Standard 40 %; wahlweise nur für meine Produkte oder für alle), oder
+  - ein Produkt mindestens **X % unter dem UVP** liegt (Gesamtpreis inkl. Versand, einstellbar in 5-%-Schritten, Standard 35 %; wahlweise nur für meine Produkte oder für alle), oder
   - eines meiner Produkte **mindestens 2 % billiger als am Vortag** ist oder so billig wie **seit 60 Tagen nicht mehr** (Preissturz-Alarm)
 - **Benachrichtigung** (🔔 antippen und erlauben): beim Öffnen der App, wenn es neue Treffer gibt; jede Kombination aus Produkt und Preis nur einmal
-- **Preise inklusive Versand** auf Wunsch, Filter nach Shop, Sortierung nach Rabatt, Preis, Preis pro Stück oder Name, Suche
+- Filter nach Shop, Sortierung nach Rabatt, Preis, Preis pro Stück oder Name, Suche
 - funktioniert offline mit den zuletzt geladenen Preisen; Einstellungen bleiben nur im Browser
 
 ## Einrichten (einmalig, ca. 5 Minuten)

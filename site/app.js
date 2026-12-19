@@ -19,13 +19,18 @@ const eur4 = (v) => (v == null ? "–" : v.toLocaleString("de-AT", { minimumFrac
 
 // ------------------------------------------------------------------ settings
 const defaults = {
-  favTerms: DEFAULT_FAVS, favIds: [], minDiscount: 40, alarmAll: false, alarmDrop: true, withShip: false,
+  v: 2, favTerms: DEFAULT_FAVS, favIds: [], minDiscount: 35, alarmAll: false, alarmDrop: true, withShip: true,
   sort: "discount", shop: "", scope: "fav", q: "", notified: [], open: [],
 };
 function load() {
   let s;
   try { s = { ...defaults, ...JSON.parse(localStorage.getItem(STORE_KEY) || "{}") }; } catch (e) { s = { ...defaults }; }
   if (OLD_DEFAULT_FAVS.some((old) => JSON.stringify(old) === JSON.stringify(s.favTerms))) s.favTerms = DEFAULT_FAVS.slice();
+  if (!(s.v >= 2)) {  // since 1.1: prices always incl. shipping, so the old default limit of 40 % became 35 %
+    if (s.minDiscount === 40) s.minDiscount = 35;
+    s.v = 2;
+  }
+  s.withShip = true;  // always incl. shipping
   return s;
 }
 // in the Android app: the settings also go to the app, which checks the prices in the background
@@ -50,18 +55,21 @@ function termMatch(p, term) {
 }
 const isFav = (p) => S.favIds.includes(p.id) || S.favTerms.some((t) => termMatch(p, t));
 
-// The price the app shows: cheapest offer (of the chosen shop), with or without shipping.
+// Shipping for one pack: free from the shop's "frei ab" value. Same rule as total() in build_data.py.
+const shipOf = (o) => (o[2] == null || (o[3] != null && o[1] >= o[3]) ? 0 : o[2]);
+const cost = (o) => Math.round((o[1] + shipOf(o)) * 100) / 100;
+
+// The price the app shows: cheapest offer incl. shipping (of the chosen shop).
 function view(p) {
   let offers = p.offers || [];
   if (S.shop) offers = offers.filter((o) => o[0] === S.shop);
   if (!offers.length) return null;
-  const cost = (o) => (S.withShip ? o[1] + (o[2] ?? 0) : o[1]);
   const best = offers.reduce((a, b) => (cost(b) < cost(a) ? b : a));
-  const price = best[1];
+  const c = cost(best);
   return {
-    offer: best, price, cost: cost(best), shop: best[0],
-    discount: p.uvp && p.uvp > price ? Math.round(((p.uvp - price) / p.uvp) * 100) : p.uvp ? 0 : null,
-    perUnit: p.unit_count ? cost(best) / p.unit_count : null,
+    offer: best, price: best[1], cost: c, shop: best[0],
+    discount: p.uvp && p.uvp > c ? Math.round(((p.uvp - c) / p.uvp) * 100) : p.uvp ? 0 : null,
+    perUnit: p.unit_count ? c / p.unit_count : null,
   };
 }
 
@@ -72,10 +80,11 @@ function reasons(p) {
   const out = [];
   const fav = isFav(p);
   if (v.discount != null && v.discount >= S.minDiscount && (fav || S.alarmAll)) out.push({ kind: "disc", text: `−${v.discount} % unter UVP` });
-  if (fav && S.alarmDrop && !S.shop && p.best != null) {
+  const now = p.best_total;  // the history holds prices incl. shipping
+  if (fav && S.alarmDrop && !S.shop && now != null && !p.stale) {
     // small moves of a few cents are noise: a drop counts from 2 %
-    if (p.prev_day != null && p.best <= p.prev_day * 0.98) out.push({ kind: "drop", text: `${eur(p.prev_day - p.best)} billiger als gestern` });
-    else if (p.low60 != null && p.best <= p.low60 * 0.99) out.push({ kind: "drop", text: "tiefster Preis seit 60 Tagen" });
+    if (p.prev_day != null && now <= p.prev_day * 0.98) out.push({ kind: "drop", text: `${eur(p.prev_day - now)} billiger als gestern` });
+    else if (p.low60 != null && now <= p.low60 * 0.99) out.push({ kind: "drop", text: "tiefster Preis seit 60 Tagen" });
   }
   return out;
 }
@@ -124,9 +133,9 @@ function watchScan() {
 // ------------------------------------------------------------ rendering
 function shopName(id) { return (DATA && DATA.shops[id]) || `Shop ${id}`; }
 function shipText(o) {
-  if (o[2] == null) return "Versand ?";
-  if (o[2] === 0) return "versandkostenfrei";
-  return `+ ${eur(o[2])} Versand${o[3] ? ` (frei ab ${eur(o[3])})` : ""}`;
+  if (o[2] == null) return "Versand unbekannt";
+  if (shipOf(o) === 0) return "versandkostenfrei";
+  return `${eur(o[1])} + ${eur(o[2])} Versand${o[3] ? ` (frei ab ${eur(o[3])})` : ""}`;
 }
 
 function spark(history) {
@@ -149,24 +158,23 @@ function card(p, v, why) {
   if (fav) tags.push(`<span class="tag">⭐ meins</span>`);
   why.forEach((r) => tags.push(`<span class="tag ${r.kind}">${r.kind === "drop" ? "📉 " : "🏷️ "}${esc(r.text)}</span>`));
   if (p.stale) tags.push(`<span class="tag stale">Preis nicht aktuell</span>`);
-  const offers = (p.offers || []).filter((o) => !S.shop || o[0] === S.shop).slice()
-    .sort((a, b) => (S.withShip ? a[1] + (a[2] ?? 0) - b[1] - (b[2] ?? 0) : a[1] - b[1]));
+  const offers = (p.offers || []).filter((o) => !S.shop || o[0] === S.shop).slice().sort((a, b) => cost(a) - cost(b));
   const rows = offers.map((o) => `<tr class="${o === v.offer ? "best" : ""}">
       <td><a href="${MF}/redirect/id/${encodeURIComponent(o[0])}/ppn/${encodeURIComponent(p.ppn)}" target="_blank" rel="noopener nofollow">${esc(shopName(o[0]))}</a>
         <div class="small muted">${esc(shipText(o))}${o[4] ? ` · ${esc(o[4])}` : ""}</div></td>
-      <td class="r">${eur(o[1])}${o[2] != null && o[2] > 0 ? `<div class="small muted">${eur(o[1] + o[2])} gesamt</div>` : ""}</td></tr>`).join("");
+      <td class="r">${eur(cost(o))}<div class="small muted">inkl. Versand</div></td></tr>`).join("");
   return `<article class="card ${why.length ? "hit" : ""} ${S.open.includes(p.id) ? "open" : ""}" data-id="${esc(p.id)}">
     <div class="top">
       <div class="pic">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "💊"}</div>
       <div class="info">
         <div class="name">${esc(p.name)}</div>
         <div class="sub">${esc(p.size)}${v.perUnit ? ` · ${eur4(v.perUnit)} pro ${unit}` : ""}</div>
-        <div class="sub">bei ${esc(shopName(v.shop))}${S.withShip ? " inkl. Versand" : ` · ${esc(shipText(v.offer))}`}</div>
+        <div class="sub">bei ${esc(shopName(v.shop))} · ${esc(shipText(v.offer))}</div>
         <div class="tags">${tags.join("")}</div>
       </div>
       <div class="price">
         <button class="star ${starOn ? "on" : ""}" data-star="${esc(p.id)}" title="Dieses Produkt merken" aria-label="merken">${starOn ? "★" : "☆"}</button>
-        <div class="now">${eur(v.cost)}</div>
+        <div class="now">${eur(v.cost)}</div><div class="small muted">inkl. Versand</div>
         ${p.uvp ? `<div class="uvp">UVP ${eur(p.uvp)}</div>` : ""}
         ${v.discount ? `<div class="pct">−${v.discount} %</div>` : ""}
       </div>
@@ -199,7 +207,6 @@ function render() {
   $("mindisc").textContent = `${S.minDiscount} %`;
   $("alarmAll").checked = S.alarmAll;
   $("alarmDrop").checked = S.alarmDrop;
-  $("withShip").checked = S.withShip;
 
   // alarms
   const hits = [];
@@ -237,7 +244,7 @@ function render() {
 
 // ------------------------------------------------------------ notifications
 async function notify(hits) {
-  const keys = hits.map(({ p, v }) => `${p.id}:${v.price}`);
+  const keys = hits.map(({ p, v }) => `${p.id}:${v.cost}`);
   if (APP) {  // the app notifies by itself; what is on screen now needs no notification
     try { APP.seen(JSON.stringify(keys)); } catch (e) { /* old app */ }
     return;
@@ -263,7 +270,7 @@ function bind() {
   $("scope").addEventListener("change", (e) => { S.scope = e.target.value; save(); render(); });
   $("minus").addEventListener("click", () => { S.minDiscount = Math.max(0, S.minDiscount - 5); save(); render(); });
   $("plus").addEventListener("click", () => { S.minDiscount = Math.min(90, S.minDiscount + 5); save(); render(); });
-  for (const k of ["alarmAll", "alarmDrop", "withShip"]) $(k).addEventListener("change", (e) => { S[k] = e.target.checked; save(); render(); });
+  for (const k of ["alarmAll", "alarmDrop"]) $(k).addEventListener("change", (e) => { S[k] = e.target.checked; save(); render(); });
   $("addfav").addEventListener("submit", (e) => {
     e.preventDefault();
     const t = $("newfav").value.trim();

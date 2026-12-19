@@ -92,6 +92,8 @@ public class ScraperTest {
         eq(40.44, p60.get("best"), "Scan: Bestpreis");
         eq(37, p60.get("discount"), "Scan: Rabatt");
         eq(40.44, p60.get("best_total"), "Scan: inkl. Versand");
+        eq(24.99, Scraper.total(new JSONArray("[\"1\",20,4.99,null,null]")), "Versand dazu");
+        eq(60.0, Scraper.total(new JSONArray("[\"1\",60,4.99,59.99,null]")), "Versand frei ab");
         eq("Paul Pille – Deine Online-Apotheke", data.getJSONObject("shops").get("222"), "Scan: Shopname");
         eq(2, data.getJSONArray("errors").length(), "Scan: Fehler für fehlende Seiten");
         eq(false, s.scanPending(), "Scan: kein offener Stand");
