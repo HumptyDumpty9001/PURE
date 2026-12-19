@@ -258,7 +258,7 @@ class Blocked(RuntimeError):
 
 
 class Client:
-    def __init__(self, delay: float = 0.7, timeout: float = 30, retries: int = 2):
+    def __init__(self, delay: float = 1.3, timeout: float = 30, retries: int = 3):
         self.delay, self.timeout, self.retries = delay, timeout, retries
         self._last = 0.0
         self.requests = 0
@@ -280,8 +280,18 @@ class Client:
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     return ""
-                if e.code in (403, 429):
+                if e.code == 403:
                     raise Blocked(f"HTTP {e.code} von medizinfuchs.at") from e
+                if e.code in (429, 503):  # too many requests: pause, then go on
+                    if attempt == self.retries:
+                        raise Blocked(f"HTTP {e.code} von medizinfuchs.at") from e
+                    try:
+                        wait = min(int(e.headers.get("Retry-After", "")), 300)
+                    except ValueError:
+                        wait = 60 * (attempt + 1)
+                    print(f"  (HTTP {e.code}, warte {wait} s)")
+                    time.sleep(wait)
+                    continue
                 err = e
             except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
                 err = e

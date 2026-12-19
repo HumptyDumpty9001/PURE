@@ -23,7 +23,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
 
@@ -41,7 +41,7 @@ jobs:
       - name: Preise lesen
         env:
           PREVIOUS_DATA: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data
-          MAX_MINUTES: "25"
+          MAX_MINUTES: "35"
         run: python scraper/build_data.py _site/data .cache
 
       - name: Web-App zusammenstellen

@@ -65,7 +65,7 @@ public class CheckJob extends JobService {
         boolean again = false;
         synchronized (LOCK) {
             try {
-                Scraper s = new Scraper(c.getFilesDir(), new Net(), 700);
+                Scraper s = new Scraper(c.getFilesDir(), new Net(), 1300);
                 long now = System.currentTimeMillis();
                 boolean pending = s.scanPending();
                 boolean full;

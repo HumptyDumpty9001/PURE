@@ -43,7 +43,12 @@ final class Net implements Scraper.Http {
                 }
                 int code = con.getResponseCode();
                 if (code == 404) return "";
-                if (code == 403 || code == 429) throw new Scraper.Blocked("HTTP " + code + " von medizinfuchs.at");
+                if (code == 403) throw new Scraper.Blocked("HTTP 403 von medizinfuchs.at");
+                if (code == 429 || code == 503) {  // too many requests: pause, then go on
+                    if (attempt == 2) throw new Scraper.Blocked("HTTP " + code + " von medizinfuchs.at");
+                    try { Thread.sleep(60_000L * (attempt + 1)); } catch (InterruptedException ie) { break; }
+                    continue;
+                }
                 if (code >= 400) throw new IOException("HTTP " + code);
                 try (InputStream in = con.getInputStream()) {
                     ByteArrayOutputStream out = new ByteArrayOutputStream();

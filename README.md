@@ -83,7 +83,7 @@ So liest der Scraper:
 3. pro Packung die Shop-Liste über `POST /ajax_apotheken` mit dem Filter „Versand nach Österreich“
 4. Bestpreis, Rabatt und Tagesbestpreis für den Verlauf (120 Tage, über den Actions-Cache bzw. die zuletzt veröffentlichte `history.json`)
 
-Zwischen zwei Anfragen wartet er 0,7 Sekunden; nach 25 Minuten hört er auf und behält für den Rest die letzten Preise (in der App mit „Preis nicht aktuell“ markiert).
+Zwischen zwei Anfragen wartet er 1,3 Sekunden (bei „zu vielen Anfragen“ pausiert er bis zu einigen Minuten); nach 35 Minuten hört er auf und behält für den Rest die letzten Preise (in der App mit „Preis nicht aktuell“ markiert).
 
 ### Lokal ausprobieren
 

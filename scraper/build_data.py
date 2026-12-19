@@ -137,7 +137,12 @@ def build(out_dir: str, cache_dir: str) -> dict:
         info = cached["info"] if cached and now - cached.get("time", 0) < META_DAYS * 86400 else None
         if info is None and not blocked and time.monotonic() - started < budget * 0.5:
             try:
-                info = parse_product(client.get(url), url).as_dict()
+                try:
+                    info = parse_product(client.get(url), url).as_dict()
+                except ValueError:
+                    # a page without product data now and then: medizinfuchs.at slows us down; wait and try once more
+                    time.sleep(20)
+                    info = parse_product(client.get(url), url).as_dict()
                 meta[url] = {"time": now, "info": info}
             except Blocked as e:
                 blocked = True

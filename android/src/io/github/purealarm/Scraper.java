@@ -455,7 +455,13 @@ public final class Scraper {
                         String page = get(url);
                         state.put("requests", state.optInt("requests") + 1);
                         if (page.isEmpty()) throw new IOException("nicht gefunden");
-                        info = parseProduct(page, url);
+                        try {
+                            info = parseProduct(page, url);
+                        } catch (JSONException noData) {
+                            // a page without product data now and then: medizinfuchs.at slows us down; wait and try once more
+                            try { Thread.sleep(delayMs > 0 ? 20_000L : 0); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                            info = parseProduct(get(url), url);
+                        }
                         meta.put(url, new JSONObject().put("time", System.currentTimeMillis()).put("info", info));
                     }
                     if (full) {
