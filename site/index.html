@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PureAlarm</title>
+<meta name="description" content="Preisalarm für Pure Encapsulations: alle Shops mit Versand nach Österreich, Rabatt gegenüber UVP und Alarm für deine Produkte.">
+<meta name="theme-color" content="#0f1714">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PureAlarm">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root {
+    --text:#e6ece9; --muted:#97a39d; --line:rgba(230,236,233,.12); --card:#18211d; --soft:#222d28; --page:#0f1714;
+    --accent:#2fa37a; --accent-text:#7fd8b4; --warn:#e0913a; --bad:#e0645a; --chip:#1f3a2f;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --text:#18211d; --muted:#5f6b65; --line:rgba(0,0,0,.1); --card:#ffffff; --soft:#f1f5f3; --page:#f6f8f7;
+            --accent:#1f8a63; --accent-text:#16744f; --chip:#dff1e8; color-scheme: light; }
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--page); color:var(--text);
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size:15px; }
+  button, input, select { font:inherit; color:inherit; }
+  header.bar { position:sticky; top:0; z-index:5; background:var(--page); border-bottom:1px solid var(--line);
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px; }
+  .row { display:flex; align-items:center; gap:8px; }
+  .wrap { flex-wrap:wrap; }
+  h1 { margin:0; font-size:1.25rem; letter-spacing:.2px; }
+  h1 span { color:var(--accent-text); }
+  .upd { margin-left:auto; font-size:.75rem; color:var(--muted); text-align:right; }
+  .iconbtn { border:1px solid var(--line); background:var(--soft); border-radius:10px; padding:6px 10px; cursor:pointer; }
+  .controls { margin-top:10px; }
+  .controls input[type=search], .controls select { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:7px 10px; min-width:0; }
+  .controls input[type=search] { flex:1 1 160px; }
+  main { max-width:640px; margin:0 auto; padding:10px 10px calc(20px + env(safe-area-inset-bottom)); }
+  #status { font-size:.8rem; color:var(--warn); padding:4px 4px 0; }
+  #status:empty { display:none; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:10px 0; }
+  .panel h2 { margin:0 0 8px; font-size:.95rem; display:flex; align-items:center; gap:6px; }
+  .panel h2 .count { margin-left:auto; color:var(--muted); font-weight:normal; font-size:.8rem; }
+  .alarm { border-color:color-mix(in srgb, var(--warn) 55%, var(--line)); }
+  .alarm-item { display:flex; gap:10px; align-items:center; padding:7px 0; border-top:1px solid var(--line); cursor:pointer; }
+  .alarm-item:first-of-type { border-top:0; }
+  .alarm-item img { width:38px; height:38px; object-fit:contain; border-radius:8px; background:#fff; }
+  .alarm-item .why { font-size:.78rem; color:var(--warn); }
+  .alarm-item .p { margin-left:auto; text-align:right; font-weight:600; white-space:nowrap; }
+  .muted { color:var(--muted); }
+  .small { font-size:.8rem; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { background:var(--chip); border-radius:999px; padding:4px 6px 4px 10px; font-size:.85rem; display:inline-flex; align-items:center; gap:4px; }
+  .chip button { border:0; background:transparent; cursor:pointer; padding:0 4px; color:var(--muted); font-size:1rem; line-height:1; }
+  .addfav { display:flex; gap:6px; margin-top:8px; }
+  .addfav input { flex:1; background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:6px 10px; }
+  .setting { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+  .setting .label { flex:1; }
+  .setting .label small { display:block; color:var(--muted); font-size:.75rem; }
+  .stepper { display:flex; align-items:center; gap:4px; }
+  .stepper button { width:32px; height:32px; border-radius:50%; border:1px solid var(--line); background:var(--soft); cursor:pointer; }
+  .stepper b { min-width:46px; text-align:center; }
+  .switch { position:relative; width:44px; height:26px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; }
+  .switch span { position:absolute; inset:0; background:var(--soft); border:1px solid var(--line); border-radius:999px; transition:.15s; }
+  .switch span::after { content:""; position:absolute; left:3px; top:3px; width:18px; height:18px; border-radius:50%; background:var(--muted); transition:.15s; }
+  .switch input:checked + span { background:var(--accent); }
+  .switch input:checked + span::after { transform:translateX(18px); background:#fff; }
+  details.panel > summary { cursor:pointer; font-weight:600; font-size:.95rem; list-style:none; display:flex; align-items:center; gap:6px; }
+  details.panel > summary::-webkit-details-marker { display:none; }
+  details.panel > summary::after { content:"▾"; margin-left:auto; color:var(--muted); }
+  details.panel[open] > summary::after { content:"▴"; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; margin:8px 0; overflow:hidden; }
+  .card.hit { border-color:color-mix(in srgb, var(--warn) 60%, var(--line)); }
+  .card .top { display:flex; gap:12px; padding:12px; cursor:pointer; }
+  .card .pic { width:64px; height:64px; flex:none; border-radius:10px; background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .card .pic img { width:100%; height:100%; object-fit:contain; }
+  .card .info { flex:1; min-width:0; }
+  .card .name { font-weight:600; line-height:1.25; }
+  .card .sub { font-size:.8rem; color:var(--muted); margin-top:2px; }
+  .card .tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  .tag { font-size:.72rem; border-radius:6px; padding:2px 6px; background:var(--soft); color:var(--muted); }
+  .tag.drop { background:color-mix(in srgb, var(--warn) 22%, transparent); color:var(--warn); }
+  .tag.disc { background:color-mix(in srgb, var(--accent) 22%, transparent); color:var(--accent-text); }
+  .tag.stale { color:var(--bad); }
+  .card .price { text-align:right; flex:none; }
+  .card .price .now { font-size:1.25rem; font-weight:700; }
+  .card .price .uvp { font-size:.78rem; color:var(--muted); text-decoration:line-through; }
+  .card .price .pct { display:inline-block; margin-top:3px; font-size:.8rem; font-weight:700; color:#fff; background:var(--accent); border-radius:6px; padding:1px 6px; }
+  .star { border:0; background:transparent; cursor:pointer; font-size:1.25rem; padding:0 2px; line-height:1; color:var(--muted); }
+  .star.on { color:#f2b632; }
+  .offers { border-top:1px solid var(--line); padding:6px 12px 12px; display:none; }
+  .card.open .offers { display:block; }
+  .offers table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  .offers td { padding:6px 4px; border-top:1px solid var(--line); vertical-align:top; }
+  .offers tr:first-child td { border-top:0; }
+  .offers td.r { text-align:right; white-space:nowrap; }
+  .offers a { color:var(--accent-text); text-decoration:none; }
+  .offers .best td { font-weight:600; }
+  .spark { display:block; width:100%; height:46px; margin:6px 0 2px; }
+  .empty { text-align:center; color:var(--muted); padding:30px 10px; }
+  footer { max-width:640px; margin:4px auto 28px; padding:0 16px; font-size:.72rem; color:var(--muted); line-height:1.5; }
+  footer a { color:inherit; }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <div class="row">
+      <h1>Pure<span>Alarm</span></h1>
+      <button id="bell" class="iconbtn" type="button" title="Benachrichtigungen">🔔</button>
+      <button id="reload" class="iconbtn" type="button" title="Neu laden">↻</button>
+      <div class="upd" id="updated"></div>
+    </div>
+    <div class="row wrap controls">
+      <input id="q" type="search" placeholder="Suchen, z. B. Zink" aria-label="Suchen">
+      <select id="sort" aria-label="Sortierung">
+        <option value="discount">Rabatt</option>
+        <option value="price">Preis</option>
+        <option value="unit">Preis pro Stück</option>
+        <option value="name">Name</option>
+      </select>
+      <select id="shop" aria-label="Shop"></select>
+      <select id="scope" aria-label="Auswahl">
+        <option value="fav">Meine Produkte</option>
+        <option value="all">Alle Produkte</option>
+      </select>
+    </div>
+  </header>
+  <main>
+    <div id="status"></div>
+    <section id="alarms" class="panel alarm" hidden></section>
+    <details class="panel" id="settings">
+      <summary>⚙️ Alarm einstellen</summary>
+      <div style="margin-top:10px">
+        <div class="small muted" style="margin-bottom:6px">Meine Produkte (Suchbegriffe; ☆ bei einem Produkt merkt genau dieses):</div>
+        <div class="chips" id="favs"></div>
+        <form class="addfav" id="addfav">
+          <input id="newfav" placeholder="Produkt hinzufügen, z. B. Zink" autocomplete="off">
+          <button class="iconbtn" type="submit">+</button>
+        </form>
+      </div>
+      <div class="setting" style="margin-top:10px">
+        <div class="label">Rabatt-Alarm ab<small>gegenüber dem UVP (unverbindlicher Verkaufspreis)</small></div>
+        <div class="stepper"><button type="button" id="minus">−</button><b id="mindisc"></b><button type="button" id="plus">+</button></div>
+      </div>
+      <div class="setting">
+        <div class="label">Rabatt-Alarm für alle Produkte<small>aus: nur für meine Produkte</small></div>
+        <label class="switch"><input type="checkbox" id="alarmAll"><span></span></label>
+      </div>
+      <div class="setting">
+        <div class="label">Preissturz-Alarm für meine Produkte<small>billiger als am Vortag oder tiefster Preis seit 60 Tagen</small></div>
+        <label class="switch"><input type="checkbox" id="alarmDrop"><span></span></label>
+      </div>
+      <div class="setting">
+        <div class="label">Preise inklusive Versand<small>vergleicht den Gesamtpreis für eine Packung</small></div>
+        <label class="switch"><input type="checkbox" id="withShip"><span></span></label>
+      </div>
+    </details>
+    <div id="list"></div>
+  </main>
+  <footer>
+    Preise ohne Gewähr, von <a href="https://www.medizinfuchs.at" rel="noopener">medizinfuchs.at</a> (Shops mit Versand nach Österreich),
+    zweimal täglich neu gelesen. Inoffiziell, keine Verbindung zu Pure Encapsulations, pro medico oder den Shops.
+    Rabatt = Ersparnis gegenüber dem UVP. Deine Einstellungen bleiben in diesem Browser. <span id="version"></span>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
