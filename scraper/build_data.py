@@ -209,9 +209,8 @@ def build(out_dir: str, cache_dir: str) -> dict:
             if not info.get("ppn"):
                 continue
             found = parse_offers(client.offers(info["ppn"]))
-        except Blocked as e:
-            blocked = True
-            errors.append(str(e))
+        except Blocked:
+            blocked = True   # the planned pause: medizinfuchs.at wants a break, the next run goes on
             break
         except (RuntimeError, ValueError) as e:
             errors.append(f"{url}: {e}")
@@ -250,7 +249,8 @@ def build(out_dir: str, cache_dir: str) -> dict:
         "shops": shops,
         "products": products,
         "errors": errors[:20],
-        "stats": {"products": len(products), "fresh": len(done), "requests": client.requests,
+        "stats": {"products": len(products), "fresh": len(done), "requests": client.requests, "known": len(urls),
+                  "current": sum(1 for p in products if p.get("offers") and not p.get("stale")),
                   "seconds": round(time.monotonic() - started), "blocked": blocked},
     }
     if not products:

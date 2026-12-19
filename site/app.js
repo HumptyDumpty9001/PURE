@@ -103,7 +103,12 @@ async function loadData(force) {
     }
     if (!resp.ok) throw new Error(resp.status);
     DATA = await resp.json();
-    status(DATA.errors && DATA.errors.length ? `Beim letzten Lesen gab es Probleme (${DATA.errors.length}); manche Preise sind älter.` : "");
+    const st = DATA.stats || {};
+    const current = DATA.products.filter((p) => p.offers.length && !p.stale).length;
+    const known = Math.max(st.known || 0, DATA.products.length);
+    if (current < known) status(`${current} von ${known} Packungen mit aktuellen Preisen; der Rest wird in den nächsten Stunden gelesen.`);
+    else if (DATA.errors && DATA.errors.length) status(`Beim letzten Lesen gab es Probleme (${DATA.errors.length}); manche Preise sind älter.`);
+    else status("");
   } catch (e) {
     status(DATA ? "Offline: zeige die zuletzt geladenen Preise." : "Preise konnten nicht geladen werden.");
   }
